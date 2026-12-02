@@ -28,6 +28,11 @@ SCENARIOS = [
     "SCN_04_MTU_RESTRICTED",
 ]
 
+# Escenario de control opcional (no forma parte de la matriz de 8 experimentos del
+# artículo): mismo retardo y pérdida que SCN_04 pero MTU 1500, para aislar el
+# efecto del MTU en la latencia. Se ejecuta con run_experiments.py --with-control.
+CONTROL_SCENARIOS = ["SCN_05_MTU_CONTROL"]
+
 RUN_STATUS = ["VALID_RUN", "INVALID_ENV"]
 CONNECTION_STATUS = ["HANDSHAKE_OK", "TIMEOUT", "TCP_RESET"]
 
@@ -103,6 +108,11 @@ def load_scenarios_config(path=None):
     if not seen:
         raise ConfigError(f"{path} no define experimentos")
     return cfg
+
+
+def default_experiment_ids(cfg, with_control=False):
+    """Los 8 experimentos oficiales, más los de control si se piden."""
+    return [e["experiment_id"] for e in cfg["experiments"] if with_control or not e.get("control")]
 
 
 def get_experiment(cfg, experiment_id):
