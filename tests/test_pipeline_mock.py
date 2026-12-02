@@ -22,6 +22,8 @@ def test_mock_to_figures(tmp_path):
         assert (figs / name).stat().st_size > 0
     table = pd.read_csv(figs / "summary_table_ieee.csv", encoding="utf-8-sig")
     assert len(table) == 4 and (table["ΔL p50 (%)"] > 0).all()
+    tests = pd.read_csv(figs / "statistical_tests.csv", encoding="utf-8-sig")
+    assert len(tests) == 4 and "Mann-Whitney p (Holm)" in tests.columns
 
 
 def test_invalid_runs_are_ignored(tmp_path):

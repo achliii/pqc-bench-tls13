@@ -67,3 +67,11 @@ def test_network_state_mismatch_is_invalid_env(tmp_path):
         "applied_mtu": 1500, "applied_delay_ms": 50, "applied_loss_pct": 1.0}))
     with pytest.raises(load_runner.InvalidEnv, match="SCN_03_MOBILE_HOSTILE"):
         load_runner.check_network_state(exp, tmp_path)
+
+
+def test_power_saving_uses_energy_preference():
+    # intel_pstate llama "powersave" al governor aunque el perfil sea Rendimiento.
+    assert not load_runner.power_saving({"cpu_governor": "powersave", "cpu_energy_preference": "performance"})
+    assert load_runner.power_saving({"cpu_governor": "powersave", "cpu_energy_preference": "balance_power"})
+    assert not load_runner.power_saving({"cpu_governor": "performance", "cpu_energy_preference": None})
+    assert load_runner.power_saving({"cpu_governor": "powersave", "cpu_energy_preference": None})

@@ -354,6 +354,21 @@ def summarize(rows):
     sent = numeric("tls_bytes_sent")
     recv = numeric("tls_bytes_received")
     connect = numeric("tcp_connect_ms")
+
+    # Variabilidad entre iteraciones: cuánto cambia la mediana de una ronda a otra.
+    per_iteration = []
+    for it in sorted({int(r.get("iteration", 1)) for r in rows}):
+        it_rows = [r for r in rows if int(r.get("iteration", 1)) == it]
+        it_lat = [float(r["handshake_time_ms"]) for r in it_rows if r["connection_status"] == "HANDSHAKE_OK"]
+        per_iteration.append({
+            "iteration": it,
+            "successful_handshakes": len(it_lat),
+            "p50_median": _r(percentile(it_lat, 50)),
+            "p95": _r(percentile(it_lat, 95)),
+        })
+    it_p50 = [p["p50_median"] for p in per_iteration if p["p50_median"] is not None]
+    it_mean = mean(it_p50)
+    it_sd = statistics.stdev(it_p50) if len(it_p50) > 1 else 0.0
     return {
         "total_attempts": total,
         "successful_handshakes": len(ok),
@@ -379,6 +394,79 @@ def summarize(rows):
             "tls_bytes_total_mean": _r(mean([a + b for a, b in zip(sent, recv)]), 1),
             "tcp_retransmissions_total": int(sum(numeric("tcp_retransmissions"))),
         },
+        "per_iteration": per_iteration,
+        "iteration_p50_variability": {
+            "mean": _r(it_mean),
+            "std_dev": _r(it_sd if it_p50 else None),
+            "min": _r(min(it_p50) if it_p50 else None),
+            "max": _r(max(it_p50) if it_p50 else None),
+            "cv_pct": _r(100.0 * it_sd / it_mean if it_mean else None),
+        },
+    }
+
+
+def _read_first(path, prefix):
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith(prefix):
+                    return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return None
+
+
+def _read_text(path):
+    try:
+        return Path(path).read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+
+
+def power_state():
+    """Fuente de energía y política de frecuencia de la CPU (afectan a la latencia)."""
+    ac = [_read_text(p) for p in Path("/sys/class/power_supply").glob("A*/online")]
+    return {
+        "on_ac_power": None if not ac else any(v == "1" for v in ac),
+        "cpu_governor": _read_text("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"),
+        "cpu_energy_preference": _read_text("/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference"),
+    }
+
+
+def power_saving(power):
+    """True si la CPU está en un perfil de ahorro de energía.
+
+    Con intel_pstate/amd-pstate el governor casi siempre se llama "powersave"
+    aunque el perfil sea "Rendimiento"; lo que decide es la preferencia de
+    energía (EPP: performance, balance_performance, balance_power, power).
+    Solo sin EPP (p. ej. acpi-cpufreq) "powersave" significa frecuencia mínima.
+    """
+    epp = power.get("cpu_energy_preference")
+    if epp:
+        return epp.endswith("power")
+    return power.get("cpu_governor") == "powersave"
+
+
+def host_environment():
+    """Hardware y carga del equipo, para declarar las condiciones de medición."""
+    mem_kb = _read_first("/proc/meminfo", "MemTotal")
+    try:
+        affinity = sorted(os.sched_getaffinity(0))
+    except AttributeError:
+        affinity = None
+    try:
+        load = [round(x, 2) for x in os.getloadavg()]
+    except OSError:
+        load = None
+    return {
+        **power_state(),
+        "cpu_model": _read_first("/proc/cpuinfo", "model name") or platform.processor(),
+        "logical_cpus_host": os.cpu_count(),
+        "client_cpuset": affinity,
+        "server_cpuset": os.environ.get("PQC_SERVER_CPUSET"),
+        "mem_total_mb": int(mem_kb.split()[0]) // 1024 if mem_kb else None,
+        "kernel": platform.release(),
+        "loadavg_1_5_15": load,
     }
 
 
@@ -411,6 +499,7 @@ def run_experiment(exp, args):
     host = args.host or os.environ.get("PQC_SERVER_HOST") or args.cfg.get("server_host", "pqc-server")
     started = _now()
     t_start = time.monotonic()
+    env_start = host_environment()
     try:
         ip = socket.gethostbyname(host)
     except OSError as exc:
@@ -466,6 +555,8 @@ def run_experiment(exp, args):
             "python": platform.python_version(),
             "client_openssl": ssl.OPENSSL_VERSION,
             "platform": platform.platform(),
+            **env_start,
+            "loadavg_at_end": host_environment()["loadavg_1_5_15"],
         },
         "data_source": "TESTBED",
         "started_at": started,
