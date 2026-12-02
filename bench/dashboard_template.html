@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQC-Bench Resultados</title>
+<!--
+  Plantilla de bench/dashboard.py. No editar el HTML generado (output/dashboard.html):
+  se sobrescribe en cada ejecución. Los datos se incrustan en DATA y no se carga
+  nada de Internet, así que la página funciona sin conexión.
+-->
+<style>
+:root {
+  color-scheme: light;
+  --surface: #fcfcfb; --card: #ffffff; --surface-2: #f3f2ee; --border: #e4e3df;
+  --grid: #ebeae6; --axis: #8a8984;
+  --text: #0b0b0b; --text-2: #52514e; --text-3: #6f6e69;
+  --classic: #2a78d6; --hybrid: #eb6834;
+  --warn-bg: #fff4df; --warn-border: #fab219; --info-bg: #eef4fc;
+  --good: #0ca30c; --critical: #d03b3b;
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface: #1a1a19; --card: #20201f; --surface-2: #272725; --border: #383835;
+    --grid: #2e2e2c; --axis: #8f8e88;
+    --text: #f0efec; --text-2: #c3c2b7; --text-3: #a3a29a;
+    --classic: #3987e5; --hybrid: #d95926;
+    --warn-bg: #2f2615; --warn-border: #c98500; --info-bg: #1d2633;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1a1a19; --card: #20201f; --surface-2: #272725; --border: #383835;
+  --grid: #2e2e2c; --axis: #8f8e88;
+  --text: #f0efec; --text-2: #c3c2b7; --text-3: #a3a29a;
+  --classic: #3987e5; --hybrid: #d95926;
+  --warn-bg: #2f2615; --warn-border: #c98500; --info-bg: #1d2633;
+  --shadow: none;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--surface); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+header { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 18px; margin: 0 0 4px; }
+h3 { font-size: 15px; margin: 0; }
+.sub { color: var(--text-2); margin: 0; max-width: 720px; }
+.meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
+  background: var(--surface-2); color: var(--text-2); font-size: 13px; border: 1px solid var(--border);
+}
+.btn {
+  font: inherit; font-size: 14px; color: var(--text); background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { background: var(--surface-2); }
+.btn:focus-visible, .seg button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--classic); outline-offset: 2px; }
+.banner {
+  margin-top: 16px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--warn-border);
+  background: var(--warn-bg); font-size: 14px;
+}
+.banner strong { margin-right: 4px; }
+.controls { display: flex; gap: 16px 24px; flex-wrap: wrap; align-items: flex-end; margin: 24px 0 16px; }
+.control label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 6px; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--surface-2); border-radius: 10px; border: 1px solid var(--border); }
+.seg button {
+  font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--text-2);
+  padding: 6px 12px; border-radius: 7px; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); min-width: 0; }
+.verdict p { margin: 10px 0 0; max-width: 900px; }
+.params { color: var(--text-2); font-size: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 16px; }
+.tile { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.tile .k { font-size: 13px; color: var(--text-2); display: flex; align-items: center; gap: 6px; }
+.tile .v { font-size: 24px; font-weight: 650; line-height: 1.25; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.tile .n { font-size: 13px; color: var(--text-3); }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.full { grid-column: 1 / -1; }
+.chart-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+.chart-head p { margin: 2px 0 0; color: var(--text-2); font-size: 14px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--text-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .line { width: 16px; height: 0; border-top: 2px solid; display: inline-block; }
+.chart { width: 100%; margin-top: 10px; position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.note { font-size: 13px; color: var(--text-3); margin: 8px 0 0; }
+.table-wrap { overflow-x: auto; margin-top: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { color: var(--text-2); font-weight: 600; font-size: 13px; vertical-align: bottom; white-space: normal; }
+tbody tr.sel { background: var(--surface-2); }
+footer { margin-top: 24px; color: var(--text-3); font-size: 13px; }
+#tip {
+  position: fixed; z-index: 10; pointer-events: none; opacity: 0; transition: opacity .08s;
+  background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+  padding: 8px 10px; font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.18); max-width: 280px;
+}
+#tip .t { color: var(--text-2); margin-bottom: 4px; }
+#tip .r { display: flex; align-items: center; gap: 8px; }
+#tip .r b { font-variant-numeric: tabular-nums; }
+#tip .r i { width: 14px; border-top: 2px solid; display: inline-block; }
+#tip .r span { color: var(--text-2); }
+@media (max-width: 760px) {
+  .grid { grid-template-columns: 1fr; }
+  h1 { font-size: 22px; }
+  .tile .v { font-size: 20px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>PQC-Bench TLS 1.3 · Resultados</h1>
+      <p class="sub">Saludo <strong>clásico (X25519)</strong> frente a saludo <strong>híbrido postcuántico (X25519MLKEM768)</strong>, con 100 usuarios conectándose a la vez en distintos tipos de red.</p>
+      <div class="meta" id="meta"></div>
+    </div>
+    <button class="btn" id="theme" type="button" aria-label="Cambiar tema de color">Tema: automático</button>
+  </header>
+  <div id="banners"></div>
+
+  <div class="controls">
+    <div class="control">
+      <label id="lbl-scn">Tipo de red</label>
+      <div class="seg" id="scn" role="group" aria-labelledby="lbl-scn"></div>
+    </div>
+    <div class="control">
+      <label id="lbl-metric">Qué usuario mirar</label>
+      <div class="seg" id="metric" role="group" aria-labelledby="lbl-metric">
+        <button type="button" data-v="p50" aria-pressed="true">Típico (p50)</button>
+        <button type="button" data-v="p95" aria-pressed="false">5 % más lento (p95)</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="card verdict" aria-live="polite">
+    <h2 id="v-title"></h2>
+    <div class="params" id="v-params"></div>
+    <p id="v-text"></p>
+    <div class="tiles" id="v-tiles"></div>
+  </section>
+
+  <div class="grid">
+    <section class="card full">
+      <div class="chart-head">
+        <div>
+          <h3>Tiempo de conexión en cada tipo de red</h3>
+          <p id="c1-sub"></p>
+        </div>
+        <div class="legend" id="lg1"></div>
+      </div>
+      <div class="chart" id="c1"></div>
+      <p class="note">Haz clic en un grupo de barras para ver su detalle arriba.</p>
+    </section>
+
+    <section class="card">
+      <div class="chart-head">
+        <div>
+          <h3>¿Cuántos ya se conectaron a los X ms?</h3>
+          <p>Mientras más a la izquierda la curva, más rápido. Pasa el cursor para leer valores.</p>
+        </div>
+        <div class="legend" id="lg2"></div>
+      </div>
+      <div class="chart" id="c2"></div>
+      <p class="note" id="c2-note"></p>
+    </section>
+
+    <section class="card">
+      <div class="chart-head">
+        <div>
+          <h3>Ronda por ronda</h3>
+          <p>Mediana de cada una de las 5 rondas de 100 conexiones.</p>
+        </div>
+        <div class="legend" id="lg3"></div>
+      </div>
+      <div class="chart" id="c3"></div>
+      <p class="note" id="c3-note"></p>
+    </section>
+
+    <section class="card full">
+      <div class="chart-head">
+        <div>
+          <h3>¿Se repite en cada campaña?</h3>
+          <p>Cuánto más lento (en %) fue el híbrido en cada campaña repetida. Arriba de la línea 0 = híbrido más lento.</p>
+        </div>
+        <div class="legend" id="lg4"></div>
+      </div>
+      <div class="chart" id="c4"></div>
+      <p class="note" id="c4-note"></p>
+    </section>
+
+    <section class="card full">
+      <h3>Todos los números</h3>
+      <p class="note" style="margin-top:2px">Tiempos en milisegundos (ms). «¿Real?» resume la prueba estadística: Sí = muy poco probable que sea azar (p &lt; 0.05).</p>
+      <div class="table-wrap"><table id="tbl"></table></div>
+    </section>
+  </div>
+
+  <footer id="foot"></footer>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const DATA = /*__PQC_DATA__*/null;
+</script>
+<script>
+(function () {
+  "use strict";
+  const PROTOS = ["CLASSIC", "PQC_HYBRID"];
+  const PNAME = { CLASSIC: "Clásico", PQC_HYBRID: "Híbrido" };
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const SHORT = {
+    SCN_01_LAN_IDEAL: "LAN", SCN_02_4G_TYPICAL: "4G", SCN_03_MOBILE_HOSTILE: "Móvil mala",
+    SCN_04_MTU_RESTRICTED: "VPN 1280", SCN_05_MTU_CONTROL: "Control 1500",
+  };
+  const TINY = {
+    SCN_01_LAN_IDEAL: "LAN", SCN_02_4G_TYPICAL: "4G", SCN_03_MOBILE_HOSTILE: "Móvil",
+    SCN_04_MTU_RESTRICTED: "VPN", SCN_05_MTU_CONTROL: "Ctrl",
+  };
+  // Etiqueta del eje según el ancho disponible por grupo.
+  const axisName = (s, gw) => gw >= 120 ? s.name : gw >= 80 ? (SHORT[s.id] || s.name) : (TINY[s.id] || s.name);
+  const state = { scn: null, metric: "p50" };
+
+  // ---------------------------------------------------------------- utilidades
+  const $ = (id) => document.getElementById(id);
+  function el(tag, attrs, text) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function sv(tag, attrs, text) {
+    const n = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) if (v != null) n.setAttribute(k, v);
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const color = (p) => css(p === "CLASSIC" ? "--classic" : "--hybrid");
+  const nf1 = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  const nf0 = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 0 });
+  const ms = (v) => v == null ? "—" : `${nf1.format(v)} ms`;
+  const pct = (v, sign = true) => v == null ? "—" : `${sign && v > 0 ? "+" : ""}${nf1.format(v)} %`;
+  const exp = (scn, p) => Object.values(DATA.experiments).find((e) => e.scenario_id === scn && e.protocol_mode === p);
+  const test = (scn) => DATA.tests.find((t) => t.scenario_id === scn);
+  const scenario = (id) => DATA.scenarios.find((s) => s.id === id);
+  const delta = (h, c) => (h == null || !c) ? null : (h - c) / c * 100;
+
+  function niceStep(span, n) {
+    const raw = span / Math.max(n, 1);
+    const p = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+    const m = raw / p;
+    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+  }
+  function ticks(lo, hi, n) {
+    const step = niceStep(hi - lo || 1, n);
+    const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step;
+    const out = [];
+    for (let v = a; v <= b + step / 2; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+  function upperBound(arr, x) { // nº de valores <= x
+    let lo = 0, hi = arr.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] <= x) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+  function barPath(x, y, w, h, r) { // esquinas superiores redondeadas, base recta
+    r = Math.max(0, Math.min(r, w / 2, h));
+    return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+  }
+
+  // ---------------------------------------------------------------- tooltip
+  const tip = $("tip");
+  function showTip(evtOrRect, title, rows) {
+    tip.replaceChildren();
+    if (title) tip.appendChild(el("div", { class: "t" }, title));
+    for (const r of rows) {
+      const row = el("div", { class: "r" });
+      if (r.color) { const k = el("i"); k.style.borderColor = r.color; if (r.dash) k.style.borderTopStyle = "dashed"; row.appendChild(k); }
+      row.appendChild(el("b", {}, r.value));
+      if (r.label) row.appendChild(el("span", {}, r.label));
+      tip.appendChild(row);
+    }
+    let x, y;
+    if (evtOrRect.clientX != null) { x = evtOrRect.clientX; y = evtOrRect.clientY; }
+    else { x = evtOrRect.left + evtOrRect.width / 2; y = evtOrRect.top; }
+    tip.style.opacity = "1";
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let left = x + 14, top = y - th - 12;
+    if (left + tw > window.innerWidth - 8) left = x - tw - 14;
+    if (left < 8) left = 8;
+    if (top < 8) top = y + 16;
+    tip.style.left = `${left}px`; tip.style.top = `${top}px`;
+  }
+  const hideTip = () => { tip.style.opacity = "0"; };
+  function hoverable(node, getContent) {
+    node.setAttribute("tabindex", "0");
+    node.addEventListener("pointermove", (e) => { const c = getContent(e); showTip(e, c.title, c.rows); });
+    node.addEventListener("pointerleave", hideTip);
+    node.addEventListener("focus", () => { const c = getContent(null); showTip(node.getBoundingClientRect(), c.title, c.rows); });
+    node.addEventListener("blur", hideTip);
+  }
+
+  // ---------------------------------------------------------------- marco de gráfico
+  function frame(container, height, margin) {
+    container.replaceChildren();
+    const W = Math.max(container.clientWidth, 280);
+    const m = Object.assign({ t: 16, r: 16, b: 40, l: 52 }, margin || {});
+    const svg = sv("svg", { viewBox: `0 0 ${W} ${height}`, width: W, height, role: "img" });
+    container.appendChild(svg);
+    return { svg, W, H: height, m, w: W - m.l - m.r, h: height - m.t - m.b };
+  }
+  function yAxis(f, tks, y, fmt, label) {
+    for (const t of tks) {
+      const yy = y(t);
+      f.svg.appendChild(sv("line", { x1: f.m.l, x2: f.W - f.m.r, y1: yy, y2: yy, stroke: css("--grid"), "stroke-width": t === 0 ? 1.5 : 1 }));
+      f.svg.appendChild(sv("text", { x: f.m.l - 8, y: yy + 4, "text-anchor": "end", "font-size": 12, fill: css("--text-3") }, fmt(t)));
+    }
+    if (label) {
+      f.svg.appendChild(sv("text", { x: 14, y: f.m.t + f.h / 2, "font-size": 12, fill: css("--text-2"),
+        transform: `rotate(-90 14 ${f.m.t + f.h / 2})`, "text-anchor": "middle" }, label));
+    }
+  }
+  function legend(id, kind) {
+    const box = $(id); box.replaceChildren();
+    for (const p of PROTOS) {
+      const s = el("span");
+      const k = kind === "line" ? el("i", { class: "line" }) : el("i", { class: "key" });
+      if (kind === "line") { k.style.borderColor = color(p); if (p === "PQC_HYBRID") k.style.borderTopStyle = "dashed"; }
+      else k.style.background = color(p);
+      s.appendChild(k); s.appendChild(document.createTextNode(p === "CLASSIC" ? "Clásico (X25519)" : "Híbrido (X25519MLKEM768)"));
+      box.appendChild(s);
+    }
+  }
+
+  // ---------------------------------------------------------------- cabecera
+  function renderHeader() {
+    const meta = $("meta"); meta.replaceChildren();
+    const when = DATA.measured_at ? new Date(DATA.measured_at) : null;
+    const add = (t) => meta.appendChild(el("span", { class: "pill" }, t));
+    add(DATA.data_source === "MOCK" ? "Datos simulados" : "Datos medidos en el banco de pruebas");
+    if (when && !isNaN(when)) add(`Medido el ${when.toLocaleDateString("es-PE", { day: "2-digit", month: "long", year: "numeric" })}`);
+    add(`${DATA.campaign.count} campaña${DATA.campaign.count === 1 ? "" : "s"}`);
+    if (DATA.parameters.concurrency) add(`${DATA.parameters.concurrency} usuarios × ${DATA.parameters.iterations} rondas`);
+
+    const b = $("banners"); b.replaceChildren();
+    const banner = (strong, text) => { const d = el("div", { class: "banner", role: "note" }); d.appendChild(el("strong", {}, strong)); d.appendChild(document.createTextNode(text)); b.appendChild(d); };
+    if (DATA.data_source === "MOCK") banner("Datos simulados.", "Estos números son de prueba (mock_telemetry.py) y no deben usarse en el artículo.");
+    const env = DATA.environment || {};
+    if (env.on_battery || env.power_saving) {
+      const cause = env.on_battery && env.power_saving ? "Medido con batería y en modo ahorro."
+        : env.on_battery ? "Medido con batería." : "Medido en modo ahorro de energía.";
+      banner(cause, " El procesador cambia de velocidad y la red perfecta (LAN) varía más. Para la campaña final conecta el cargador y usa el perfil «Rendimiento».");
+    }
+    const f = $("foot"); f.replaceChildren();
+    const parts = [];
+    if (env.cpu_model) parts.push(env.cpu_model);
+    if (env.server_cpuset && env.client_cpuset) parts.push(`CPU servidor ${env.server_cpuset} · cliente ${env.client_cpuset.join(",")}`);
+    if (env.mem_total_mb) parts.push(`${nf0.format(env.mem_total_mb)} MB RAM`);
+    if (env.client_openssl) parts.push(env.client_openssl);
+    parts.push(`Página generada el ${new Date(DATA.generated_at).toLocaleString("es-PE")}`);
+    f.textContent = parts.join(" · ");
+  }
+
+  // ---------------------------------------------------------------- controles
+  function renderControls() {
+    const box = $("scn"); box.replaceChildren();
+    for (const s of DATA.scenarios) {
+      const bt = el("button", { type: "button", "data-v": s.id, "aria-pressed": String(s.id === state.scn) }, s.name);
+      bt.addEventListener("click", () => select(s.id));
+      box.appendChild(bt);
+    }
+    for (const bt of $("metric").querySelectorAll("button")) {
+      bt.setAttribute("aria-pressed", String(bt.dataset.v === state.metric));
+      bt.onclick = () => { state.metric = bt.dataset.v; renderAll(); };
+    }
+  }
+  function select(id) { state.scn = id; renderAll(); }
+
+  // ---------------------------------------------------------------- veredicto
+  function isReal(t) {
+    if (!t) return null;
+    if (state.metric === "p50") return t.latency_significant;
+    const [lo, hi] = t.ci_p95; return lo != null && (lo > 0 || hi < 0);
+  }
+  function renderVerdict() {
+    const s = scenario(state.scn), c = exp(s.id, "CLASSIC"), h = exp(s.id, "PQC_HYBRID"), t = test(s.id);
+    const k = state.metric;
+    $("v-title").textContent = s.name + (s.control ? " · escenario de control" : "");
+    $("v-params").textContent = `${s.delay_ms} ms de retraso · ${nf1.format(s.loss_pct)} % de paquetes perdidos · paquetes de ${nf0.format(s.mtu_bytes)} bytes` + (s.description ? ` · ${s.description}` : "");
+    const txt = $("v-text"); txt.replaceChildren();
+    const tiles = $("v-tiles"); tiles.replaceChildren();
+    if (!c || !h) { txt.textContent = "Falta uno de los dos experimentos de este escenario."; return; }
+
+    const d = h[k] - c[k], dp = delta(h[k], c[k]);
+    const who = k === "p50" ? "Para el usuario típico" : "Para el 5 % de usuarios más lentos";
+    const ci = t ? (k === "p50" ? t.ci_p50 : t.ci_p95) : null;
+    const ciTxt = ci && ci[0] != null ? `entre ${pct(ci[0])} y ${pct(ci[1])}` : "—";
+    const real = isReal(t);
+    const sentences = [];
+    if (Math.abs(dp) < 1) sentences.push(`${who}, ambos saludos tardan prácticamente lo mismo (${ms(c[k])} y ${ms(h[k])}).`);
+    else sentences.push(`${who}, el saludo híbrido tarda ${ms(Math.abs(d))} ${d > 0 ? "más" : "menos"} que el clásico (${pct(dp)}).`);
+    if (real === true) sentences.push(`Las pruebas estadísticas indican que la diferencia es real${k === "p50" && t ? ` (efecto ${t.effect})` : ""}; el rango probable va ${ciTxt}.`);
+    else if (real === false) sentences.push(`Las pruebas no permiten afirmar que haya una diferencia real: el rango probable (${ciTxt}) incluye el cero.`);
+    const st = DATA.stability[s.id] || [];
+    if (st.length > 1) {
+      const slower = st.filter((r) => r.p50_hybrid > r.p50_classic).length;
+      sentences.push(`En ${slower} de ${st.length} campañas el híbrido fue más lento (mediana).`);
+    }
+    const fc = c.total - c.ok, fh = h.total - h.ok;
+    if (fc + fh === 0) sentences.push(`No falló ninguna conexión con ninguno de los dos.`);
+    else sentences.push(`Fallaron ${fc} conexiones con el clásico y ${fh} con el híbrido de ${c.total} intentos${t ? (t.fails_significant ? ", y esa diferencia es real." : "; la diferencia no es real (puede ser azar).") : "."}`);
+    txt.textContent = sentences.join(" ");
+
+    const tile = (key, value, note, keyColor) => {
+      const d0 = el("div", { class: "tile" });
+      const kk = el("div", { class: "k" });
+      if (keyColor) { const sw = el("span", { class: "key" }); sw.style.background = keyColor; kk.appendChild(sw); }
+      kk.appendChild(document.createTextNode(key));
+      d0.appendChild(kk); d0.appendChild(el("div", { class: "v" }, value));
+      if (note) d0.appendChild(el("div", { class: "n" }, note));
+      tiles.appendChild(d0);
+    };
+    tile(`Clásico (${k})`, ms(c[k]), `p50 ${ms(c.p50)} · p95 ${ms(c.p95)}`, color("CLASSIC"));
+    tile(`Híbrido (${k})`, ms(h[k]), `p50 ${ms(h.p50)} · p95 ${ms(h.p95)}`, color("PQC_HYBRID"));
+    tile("Diferencia", pct(dp), `${d >= 0 ? "+" : "−"}${ms(Math.abs(d))} · rango ${ciTxt}`);
+    tile("¿Diferencia real?", real == null ? "—" : real ? "✓ Sí" : "≈ No",
+      k === "p50" && t ? `Mann-Whitney p ${t.mw_p_holm < 0.001 ? "< 0,001" : "= " + t.mw_p_holm.toFixed(3).replace(".", ",")}` : "según el rango probable");
+    tile("Fallos (de " + c.total + ")", `${fc} / ${fh}`, t ? (t.fails_significant ? "⚠ diferencia real" : "Clásico / Híbrido · sin diferencia real") : "Clásico / Híbrido");
+    tile("Peso del saludo", h.bytes && c.bytes ? `${nf1.format(h.bytes / c.bytes)}×` : "—",
+      `${nf0.format(c.bytes || 0)} B → ${nf0.format(h.bytes || 0)} B · ${nf1.format(c.segments || 0)} → ${nf1.format(h.segments || 0)} segmentos`);
+  }
+
+  // ---------------------------------------------------------------- 1. barras por escenario
+  function renderBars() {
+    const k = state.metric;
+    $("c1-sub").textContent = k === "p50" ? "Usuario típico (mediana, p50)." : "5 % de usuarios más lentos (p95).";
+    legend("lg1", "rect");
+    const scns = DATA.scenarios;
+    const f = frame($("c1"), 300, { b: 46 });
+    const vals = scns.flatMap((s) => PROTOS.map((p) => (exp(s.id, p) || {})[k] || 0));
+    const tks = ticks(0, Math.max(...vals) * 1.12, 5);
+    const ymax = tks[tks.length - 1];
+    const y = (v) => f.m.t + f.h - v / ymax * f.h;
+    yAxis(f, tks, y, (v) => nf0.format(v), "ms");
+    const gw = f.w / scns.length;
+    const bw = Math.min(46, gw * 0.32), gap = 2;
+    const sel = scns.findIndex((s) => s.id === state.scn);
+    if (sel >= 0) f.svg.insertBefore(sv("rect", { x: f.m.l + sel * gw + 2, y: f.m.t - 6, width: gw - 4, height: f.h + 6, rx: 8, fill: css("--surface-2") }), f.svg.firstChild);
+    scns.forEach((s, i) => {
+      const gx = f.m.l + i * gw;
+      PROTOS.forEach((p, j) => {
+        const e = exp(s.id, p); if (!e || e[k] == null) return;
+        const x = gx + gw / 2 + (j === 0 ? -bw - gap / 2 : gap / 2);
+        const yy = y(e[k]);
+        f.svg.appendChild(sv("path", { d: barPath(x, yy, bw, f.m.t + f.h - yy, 4), fill: color(p) }));
+        f.svg.appendChild(sv("text", { x: x + bw / 2, y: yy - 6, "text-anchor": "middle", "font-size": 11, fill: css("--text-2") }, nf0.format(e[k])));
+      });
+      const name = axisName(s, gw);
+      f.svg.appendChild(sv("text", { x: gx + gw / 2, y: f.H - 22, "text-anchor": "middle", "font-size": 12,
+        fill: s.id === state.scn ? css("--text") : css("--text-2"), "font-weight": s.id === state.scn ? 600 : 400 }, name));
+      const c = exp(s.id, "CLASSIC"), h = exp(s.id, "PQC_HYBRID");
+      const dp = c && h ? delta(h[k], c[k]) : null;
+      f.svg.appendChild(sv("text", { x: gx + gw / 2, y: f.H - 6, "text-anchor": "middle", "font-size": 11, fill: css("--text-3") }, dp == null ? "" : gw >= 80 ? `híbrido ${pct(dp)}` : pct(dp)));
+      const hit = sv("rect", { x: gx, y: f.m.t - 6, width: gw, height: f.h + 46, fill: "transparent", style: "cursor:pointer", "aria-label": `${s.name}: ver detalle` });
+      hoverable(hit, () => ({
+        title: `${s.name} · ${k === "p50" ? "usuario típico" : "5 % más lento"}`,
+        rows: [
+          ...PROTOS.map((p) => ({ color: color(p), value: ms((exp(s.id, p) || {})[k]), label: PNAME[p] })),
+          { value: pct(dp), label: "diferencia del híbrido" },
+        ],
+      }));
+      hit.addEventListener("click", () => select(s.id));
+      hit.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(s.id); } });
+      f.svg.appendChild(hit);
+    });
+  }
+
+  // ---------------------------------------------------------------- 2. distribución acumulada
+  function renderEcdf() {
+    legend("lg2", "line");
+    const s = scenario(state.scn);
+    const series = PROTOS.map((p) => ({ p, e: exp(s.id, p) })).filter((r) => r.e && r.e.latencies.length);
+    const f = frame($("c2"), 280, { l: 48, b: 40 });
+    if (!series.length) return;
+    const cap = Math.max(...series.map((r) => r.e.p99 || r.e.latencies[r.e.latencies.length - 1])) * 1.05;
+    const lo = Math.min(...series.map((r) => r.e.latencies[0]));
+    const xt = ticks(Math.max(0, lo * 0.9), cap, 5);
+    const x0 = xt[0], x1 = xt[xt.length - 1];
+    const x = (v) => f.m.l + (Math.min(v, x1) - x0) / (x1 - x0) * f.w;
+    const y = (fr) => f.m.t + f.h - fr * f.h;
+    yAxis(f, [0, 0.25, 0.5, 0.75, 1], y, (v) => `${v * 100} %`);
+    for (const t of xt) f.svg.appendChild(sv("text", { x: x(t), y: f.H - 18, "text-anchor": "middle", "font-size": 12, fill: css("--text-3") }, nf0.format(t)));
+    f.svg.appendChild(sv("text", { x: f.m.l + f.w / 2, y: f.H - 2, "text-anchor": "middle", "font-size": 12, fill: css("--text-2") }, "Tiempo de conexión (ms)"));
+    const clipId = "clip-ecdf";
+    const defs = sv("defs"); const cp = sv("clipPath", { id: clipId });
+    cp.appendChild(sv("rect", { x: f.m.l, y: f.m.t - 2, width: f.w, height: f.h + 4 })); defs.appendChild(cp); f.svg.appendChild(defs);
+    for (const { p, e } of series) {
+      const v = e.latencies, n = v.length;
+      let d = `M${x(x0)},${y(0)}H${x(v[0])}`;
+      for (let i = 0; i < n; i++) d += `V${y((i + 1) / n)}${i + 1 < n ? `H${x(v[i + 1])}` : `H${x(x1)}`}`;
+      f.svg.appendChild(sv("path", { d, fill: "none", stroke: color(p), "stroke-width": 2, "clip-path": `url(#${clipId})`,
+        "stroke-dasharray": p === "PQC_HYBRID" ? "6 3" : null }));
+      f.svg.appendChild(sv("circle", { cx: x(e.p50), cy: y(0.5), r: 4.5, fill: color(p), stroke: css("--card"), "stroke-width": 2 }));
+    }
+    const cross = sv("line", { y1: f.m.t, y2: f.m.t + f.h, stroke: css("--axis"), "stroke-width": 1, opacity: 0 });
+    f.svg.appendChild(cross);
+    const hit = sv("rect", { x: f.m.l, y: f.m.t, width: f.w, height: f.h, fill: "transparent", "aria-label": "Distribución de tiempos: use el cursor para leer" });
+    const content = (evt) => {
+      let px;
+      if (evt) { const r = f.svg.getBoundingClientRect(); px = (evt.clientX - r.left) * (f.W / r.width); }
+      else px = x(series[0].e.p50);
+      px = Math.max(f.m.l, Math.min(f.m.l + f.w, px));
+      const val = x0 + (px - f.m.l) / f.w * (x1 - x0);
+      cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("opacity", 1);
+      return {
+        title: `A los ${nf0.format(val)} ms ya se habían conectado:`,
+        rows: series.map(({ p, e }) => ({ color: color(p), dash: p === "PQC_HYBRID", value: `${nf0.format(upperBound(e.latencies, val) / e.latencies.length * 100)} %`, label: PNAME[p] })),
+      };
+    };
+    hoverable(hit, content);
+    hit.addEventListener("pointerleave", () => cross.setAttribute("opacity", 0));
+    f.svg.appendChild(hit);
+    $("c2-note").textContent = `${s.name}. Los puntos marcan la mediana. Se muestra hasta el p99; el 1 % más lento queda fuera del eje.`;
+  }
+
+  // ---------------------------------------------------------------- 3. ronda por ronda
+  function renderRounds() {
+    legend("lg3", "line");
+    const s = scenario(state.scn);
+    const series = PROTOS.map((p) => ({ p, e: exp(s.id, p) })).filter((r) => r.e && r.e.per_iteration.length);
+    const f = frame($("c3"), 280, { l: 48 });
+    if (!series.length) { $("c3-note").textContent = "Los manifiestos no incluyen datos por ronda."; return; }
+    const n = Math.max(...series.map((r) => r.e.per_iteration.length));
+    const all = series.flatMap((r) => r.e.per_iteration.filter((v) => v != null));
+    const tks = ticks(0, Math.max(...all) * 1.15, 4);
+    const ymax = tks[tks.length - 1];
+    const y = (v) => f.m.t + f.h - v / ymax * f.h;
+    const x = (i) => f.m.l + (n === 1 ? f.w / 2 : i / (n - 1) * f.w);
+    yAxis(f, tks, y, (v) => nf0.format(v), "ms");
+    for (let i = 0; i < n; i++) f.svg.appendChild(sv("text", { x: x(i), y: f.H - 18, "text-anchor": "middle", "font-size": 12, fill: css("--text-3") }, `Ronda ${i + 1}`));
+    for (const { p, e } of series) {
+      const pts = e.per_iteration.map((v, i) => [x(i), y(v)]);
+      f.svg.appendChild(sv("polyline", { points: pts.map((q) => q.join(",")).join(" "), fill: "none", stroke: color(p), "stroke-width": 2,
+        "stroke-dasharray": p === "PQC_HYBRID" ? "6 3" : null }));
+      for (const [cx, cy] of pts) f.svg.appendChild(sv("circle", { cx, cy, r: 4.5, fill: color(p), stroke: css("--card"), "stroke-width": 2 }));
+    }
+    for (let i = 0; i < n; i++) {
+      const w = n === 1 ? f.w : f.w / (n - 1);
+      const hit = sv("rect", { x: x(i) - w / 2, y: f.m.t, width: w, height: f.h + 24, fill: "transparent", "aria-label": `Ronda ${i + 1}` });
+      hoverable(hit, () => ({ title: `Ronda ${i + 1} · mediana`, rows: series.map(({ p, e }) => ({ color: color(p), dash: p === "PQC_HYBRID", value: ms(e.per_iteration[i]), label: PNAME[p] })) }));
+      f.svg.appendChild(hit);
+    }
+    const cv = series.map(({ p, e }) => `${PNAME[p]} ${e.cv == null ? "—" : nf1.format(e.cv) + " %"}`).join(" · ");
+    $("c3-note").textContent = `${s.name}. Variación entre rondas (coeficiente de variación): ${cv}. Mientras más bajo, más estable.`;
+  }
+
+  // ---------------------------------------------------------------- 4. estabilidad entre campañas
+  function renderStability() {
+    const box = $("lg4"); box.replaceChildren();
+    const l1 = el("span"); const dot = el("i", { class: "key" }); dot.style.background = color("PQC_HYBRID"); dot.style.borderRadius = "50%";
+    l1.appendChild(dot); l1.appendChild(document.createTextNode("Cada campaña")); box.appendChild(l1);
+    const l2 = el("span"); const ln = el("i", { class: "line" }); ln.style.borderColor = css("--text"); ln.style.borderTopWidth = "3px";
+    l2.appendChild(ln); l2.appendChild(document.createTextNode("Promedio")); box.appendChild(l2);
+
+    const scns = DATA.scenarios.filter((s) => (DATA.stability[s.id] || []).length);
+    const f = frame($("c4"), 270, { b: 34 });
+    if (!scns.length) return;
+    const rows = scns.map((s) => ({ s, pts: DATA.stability[s.id].map((r) => ({ ...r, d: delta(r.p50_hybrid, r.p50_classic) })) }));
+    const all = rows.flatMap((r) => r.pts.map((q) => q.d)).concat([0]);
+    const tks = ticks(Math.min(...all) - 2, Math.max(...all) + 2, 5);
+    const lo = tks[0], hi = tks[tks.length - 1];
+    const y = (v) => f.m.t + f.h - (v - lo) / (hi - lo) * f.h;
+    yAxis(f, tks, y, (v) => `${v > 0 ? "+" : ""}${nf0.format(v)} %`);
+    f.svg.appendChild(sv("line", { x1: f.m.l, x2: f.W - f.m.r, y1: y(0), y2: y(0), stroke: css("--axis"), "stroke-width": 1.5 }));
+    const gw = f.w / rows.length;
+    const sel = rows.findIndex((r) => r.s.id === state.scn);
+    if (sel >= 0) f.svg.insertBefore(sv("rect", { x: f.m.l + gw * sel + 2, y: f.m.t - 4, width: gw - 4, height: f.h + 8, rx: 8, fill: css("--surface-2") }), f.svg.firstChild);
+    rows.forEach(({ s, pts }, i) => {
+      const cx = f.m.l + gw * (i + 0.5);
+      const mean = pts.reduce((a, q) => a + q.d, 0) / pts.length;
+      f.svg.appendChild(sv("line", { x1: cx - Math.min(34, gw * 0.3), x2: cx + Math.min(34, gw * 0.3), y1: y(mean), y2: y(mean), stroke: css("--text"), "stroke-width": 3, "stroke-linecap": "round" }));
+      if (gw >= 110) f.svg.appendChild(sv("text", { x: cx + Math.min(40, gw * 0.34), y: y(mean) + 4, "font-size": 11, fill: css("--text-2") }, pct(mean)));
+      pts.forEach((q, j) => {
+        const dx = pts.length === 1 ? 0 : (j / (pts.length - 1) - 0.5) * Math.min(28, gw * 0.25);
+        const dotEl = sv("circle", { cx: cx + dx, cy: y(q.d), r: 5, fill: color("PQC_HYBRID"), stroke: css("--card"), "stroke-width": 2 });
+        f.svg.appendChild(dotEl);
+        const hit = sv("circle", { cx: cx + dx, cy: y(q.d), r: 12, fill: "transparent", "aria-label": `${s.name}, campaña ${q.campaign}` });
+        hoverable(hit, () => ({ title: `${s.name} · campaña ${q.campaign}`, rows: [
+          { value: pct(q.d), label: "híbrido vs. clásico (p50)" },
+          { color: color("CLASSIC"), value: ms(q.p50_classic), label: "Clásico" },
+          { color: color("PQC_HYBRID"), value: ms(q.p50_hybrid), label: "Híbrido" },
+        ] }));
+        hit.addEventListener("click", () => select(s.id));
+        f.svg.appendChild(hit);
+      });
+      f.svg.appendChild(sv("text", { x: cx, y: f.H - 10, "text-anchor": "middle", "font-size": 12,
+        fill: s.id === state.scn ? css("--text") : css("--text-2"), "font-weight": s.id === state.scn ? 600 : 400 }, axisName(s, gw)));
+    });
+    $("c4-note").textContent = DATA.campaign.count > 1
+      ? `${DATA.campaign.count} campañas, alternando qué método se mide primero. Si todos los puntos de un tipo de red quedan del mismo lado del 0, el resultado es consistente.`
+      : "Solo hay una campaña. Ejecuta «make bench-full» para repetirla 3 veces y ver si el resultado se mantiene.";
+  }
+
+  // ---------------------------------------------------------------- tabla
+  function renderTable() {
+    const tbl = $("tbl"); tbl.replaceChildren();
+    const head = ["Tipo de red", "Clásico p50", "Híbrido p50", "Dif. p50", "Rango probable p50", "¿Real? p50",
+      "Clásico p95", "Híbrido p95", "Dif. p95", "Rango probable p95", "Fallos C / H", "Bytes C / H", "Segmentos C / H"];
+    const thead = el("thead"); const tr = el("tr");
+    head.forEach((hh) => tr.appendChild(el("th", { scope: "col" }, hh))); thead.appendChild(tr); tbl.appendChild(thead);
+    const tb = el("tbody");
+    for (const s of DATA.scenarios) {
+      const c = exp(s.id, "CLASSIC") || {}, h = exp(s.id, "PQC_HYBRID") || {}, t = test(s.id);
+      const ci = (a) => a && a[0] != null ? `${pct(a[0])} a ${pct(a[1])}` : "—";
+      const cells = [s.name, ms(c.p50), ms(h.p50), pct(delta(h.p50, c.p50)), ci(t && t.ci_p50), t ? (t.latency_significant ? "Sí" : "No") : "—",
+        ms(c.p95), ms(h.p95), pct(delta(h.p95, c.p95)), ci(t && t.ci_p95),
+        `${(c.total - c.ok) || 0} / ${(h.total - h.ok) || 0}`, `${nf0.format(c.bytes || 0)} / ${nf0.format(h.bytes || 0)}`,
+        `${nf1.format(c.segments || 0)} / ${nf1.format(h.segments || 0)}`];
+      const row = el("tr", s.id === state.scn ? { class: "sel" } : {});
+      cells.forEach((v, i) => row.appendChild(el(i === 0 ? "th" : "td", i === 0 ? { scope: "row" } : {}, v)));
+      row.style.cursor = "pointer"; row.addEventListener("click", () => select(s.id));
+      tb.appendChild(row);
+    }
+    tbl.appendChild(tb);
+  }
+
+  // ---------------------------------------------------------------- tema y arranque
+  const THEMES = ["auto", "light", "dark"], TNAME = { auto: "automático", light: "claro", dark: "oscuro" };
+  function applyTheme(t) {
+    if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    $("theme").textContent = `Tema: ${TNAME[t]}`;
+    try { localStorage.setItem("pqc-theme", t); } catch (e) { /* almacenamiento no disponible */ }
+  }
+  let theme = "auto";
+  try { theme = localStorage.getItem("pqc-theme") || "auto"; } catch (e) { /* almacenamiento no disponible */ }
+  if (!THEMES.includes(theme)) theme = "auto";
+
+  function renderAll() {
+    renderControls(); renderVerdict(); renderBars(); renderEcdf(); renderRounds(); renderStability(); renderTable();
+  }
+
+  if (!DATA) { document.body.textContent = "Esta plantilla no tiene datos. Genera la página con: python bench/dashboard.py"; return; }
+  state.scn = (DATA.scenarios[0] || {}).id;
+  applyTheme(theme);
+  $("theme").addEventListener("click", () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]; applyTheme(theme); renderAll(); });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => renderAll());
+  renderHeader();
+  renderAll();
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderAll, 120); });
+})();
+</script>
+</body>
+</html>
